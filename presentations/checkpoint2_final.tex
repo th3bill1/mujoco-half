@@ -1,0 +1,296 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[provide=*,polish]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{152A43}
+\definecolor{teal}{HTML}{007F86}
+\definecolor{light}{HTML}{EFF5F6}
+\setbeamercolor{normal text}{fg=navy,bg=white}
+\setbeamercolor{frametitle}{fg=navy,bg=white}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{block title}{fg=white,bg=teal}
+\setbeamercolor{block body}{fg=navy,bg=light}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{itemize items}[circle]
+\setbeamersize{text margin left=11mm,text margin right=11mm}
+
+\title{MuJoCo HalfCheetah}
+\subtitle{Uczenie ze wzmocnieniem \quad | \quad Drugi punkt kontrolny}
+\author{Aleksandra Wieczorek \and Wojciech W\'ojcik}
+\institute{Politechnika Warszawska}
+\date{3 grudnia 2026}
+
+\begin{document}
+
+% ----------------------------------------------------------------
+\begin{frame}
+  \titlepage
+  \vspace{-0.5em}
+  \begin{center}\small Temat zielony\end{center}
+\end{frame}
+\note{Przedstawiamy drugi punkt kontrolny projektu. Zadanie to sterowanie gepiardem 2D w symulatorze MuJoCo — agent musi nauczyć się biec jak najszybciej w prawo.}
+
+% ----------------------------------------------------------------
+\begin{frame}{Dlaczego SAC, a nie inny algorytm?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Dlaczego nie inne metody?}
+        \begin{itemize}
+          \item \textbf{DQN} — tylko dyskretne akcje; nie obsługuje $a\in[-1,1]^6$.
+          \item \textbf{PPO} — on-policy, uczy się tylko z bieżących próbek; wolny przy długich epizodach.
+          \item \textbf{TD3} — podobny do SAC, ale deterministyczna polityka; wrażliwszy na hiperparametry.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Zalety SAC}
+        \begin{itemize}
+          \item \textbf{Off-policy} — wielokrotne wykorzystanie doświadczeń z replay buffer.
+          \item \textbf{Ciągła przestrzeń} — polityka Gaussa z \texttt{tanh}, natywnie $\mathbb{R}^6$.
+          \item \textbf{Regularizacja entropią} — agent eksploruje i unika lokalnych optimów.
+          \item \textbf{Stabilność} — automatyczne dostrajanie temperatury $\alpha$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{%
+\textbf{DQN} (Deep Q-Network) działa tylko wtedy, gdy liczba możliwych akcji jest skończona i mała — np.\ góra/dół/lewo/prawo. HalfCheetah ma sześć stawów z wartościami ciągłymi, więc DQN w ogóle nie wchodzi w grę.
+
+\textbf{PPO} (Proximal Policy Optimization) jest algorytmem on-policy: po każdej aktualizacji sieci stare próbki są wyrzucane. Przy epizodach długości 1000 kroków to ogromne marnotrawstwo danych.
+
+\textbf{TD3} (Twin Delayed DDPG) jest bliskim kuzynem SAC — też ma twin critics i replay buffer, ale używa deterministycznej polityki. SAC jest bardziej stabilny, bo losowość polityki pełni rolę wbudowanej eksploracji.
+
+\textbf{SAC} (Soft Actor-Critic): cel to maksymalizacja nagrody \emph{i} entropii polityki jednocześnie. Entropia mierzy losowość — im większa, tym bardziej zróżnicowane akcje. Parametr $\alpha$ (temperatura) balansuje między tymi dwoma celami i jest uczony automatycznie, więc nie trzeba go ręcznie dobierać.
+}
+
+% ----------------------------------------------------------------
+\begin{frame}{Jak działa SAC}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item \textbf{Actor} ($\pi$): sieć $17\!\to\!256\!\to\!256\!\to\!6$; zwraca rozkład Gaussa, akcja przez \texttt{tanh}.
+        \item \textbf{Twin critics} ($Q_1, Q_2$): szacują wartość pary $(s,a)$; bierzemy minimum, by unikać przeszacowania.
+        \item \textbf{Replay buffer}: przechowuje ostatnie 100\,000 przejść; mini-paczki 256 próbek.
+        \item \textbf{Miękka aktualizacja} target networks: $\tau=0{,}005$.
+        \item \textbf{Auto-$\alpha$}: temperatura entropii uczona razem z siecią.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \begin{block}{Cel SAC}
+        \centering
+        \vspace{0.3em}
+        $\pi^*=\arg\max_\pi
+        \sum_t \mathbb{E}\!\left[r_t+\alpha\,\mathcal{H}(\pi(\cdot|s_t))\right]$
+        \vspace{0.3em}
+      \end{block}
+      \vspace{0.5em}
+      \small $\mathcal{H}$ — entropia polityki.\\
+      $\alpha$ — temperatura (uczona).\\
+      Duże $\alpha$: więcej eksploracji.\\
+      Małe $\alpha$: eksploitacja nagrody.
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{%
+\textbf{Actor} to sieć neuronowa, która dostaje obserwację 17-wymiarową i zwraca parametry rozkładu Gaussa (średnią i odchylenie dla każdego ze stawów). Próbkujemy z tego rozkładu i ściskamy przez \texttt{tanh}, żeby akcja trafiła do $[-1,1]$.
+
+\textbf{Twin critics}: mamy dwie niezależne sieci $Q_1$ i $Q_2$. Przy obliczaniu wartości docelowej bierzemy \texttt{min}$(Q_1, Q_2)$ — to zapobiega systematycznemu przeszacowaniu, które destabilizuje trening.
+
+\textbf{Replay buffer} pozwala wielokrotnie trenować na tych samych przejściach. Zamiast uczyć się tylko z ostatnich akcji, losujemy mini-paczki ze 100~000 przechowywanych przejść.
+
+\textbf{Miękka aktualizacja} ($\tau=0{,}005$): sieć docelowa przesuwa się wolno w stronę sieci aktualnej, co stabilizuje trening ($\theta_{\text{target}} \leftarrow (1-\tau)\theta_{\text{target}} + \tau\theta$).
+
+\textbf{Auto-$\alpha$}: parametr temperatury jest uczony tak, żeby entropia polityki była bliska wartości docelowej $-|\mathcal{A}| = -6$. Dzięki temu nie trzeba ręcznie dobierać $\alpha$.
+}
+
+% ----------------------------------------------------------------
+\begin{frame}{Co zrealizowaliśmy}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Własna implementacja SAC}
+        \begin{itemize}
+          \item PyTorch, plik \texttt{src/sac.py}.
+          \item Polityka Gaussa z \texttt{tanh} squashing.
+          \item Twin critics, replay buffer, miękkie aktualizacje.
+          \item Automatyczna entropia \texttt{ent\_coef=auto}.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Potok eksperymentalny}
+        \begin{itemize}
+          \item Konfigurowalny trening i ewaluacja (YAML).
+          \item Osobny katalog per seed, checkpointy co 10\,000 kroków.
+          \item Ewaluacja deterministyczna bez szumu eksploracji.
+          \item Generowanie krzywych uczenia ze średnią i odch.\ std.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{Nie korzystamy z biblioteki Stable-Baselines3 — cały SAC napisany od zera w PyTorchu. Dzięki temu mamy pełną kontrolę nad kodem i możemy go modyfikować na potrzeby eksperymentów. Pliki konfiguracyjne YAML pozwalają zmieniać hiperparametry bez edycji kodu.}
+
+% ----------------------------------------------------------------
+\begin{frame}{Konfiguracja treningu}
+  \centering
+  \begin{tabular}{@{}lrp{0.42\textwidth}@{}}
+    \toprule
+    Parametr & Wartość & Znaczenie \\
+    \midrule
+    \texttt{total\_timesteps} & 100\,000 & Budżet kroków treningu \\
+    \texttt{learning\_starts} & 10\,000 & Początek aktualizacji sieci \\
+    \texttt{buffer\_size}     & 100\,000 & Rozmiar replay buffer \\
+    \texttt{batch\_size}      & 256      & Rozmiar mini-paczki \\
+    \texttt{learning\_rate}   & $3\times10^{-4}$ & Tempo uczenia \\
+    \texttt{gamma}            & 0{,}99   & Dyskontowanie nagród \\
+    \texttt{tau}              & 0{,}005  & Miękka aktualizacja target networks \\
+    \texttt{seeds}            & 47, 69, 123 & Powtórzenia eksperymentu \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+\note{%
+\textbf{learning\_starts}: przez pierwsze 10\,000 kroków agent wykonuje losowe akcje — zapełnia replay buffer zanim zacznie się uczenie. Dzięki temu pierwsze mini-paczki są zróżnicowane.
+
+\textbf{gamma = 0,99}: nagroda za 100 kroków w przyszłości jest warta $0{,}99^{100} \approx 37\%$ nagrody natychmiastowej. Wysoka wartość zachęca do myślenia długoterminowego.
+
+\textbf{Trzy ziarna} (47, 69, 123): każdy trening startuje z innym ziarnem losowości. Pozwala to ocenić stabilność algorytmu — czy wyniki są powtarzalne niezależnie od inicjalizacji.
+}
+
+% ----------------------------------------------------------------
+\begin{frame}{Wyniki: SAC vs.\ agent losowy}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Zwrot z epizodu}
+        \centering\vspace{0.3em}
+        \begin{tabular}{@{}lr@{}}
+          \toprule
+          Agent & Zwrot \\
+          \midrule
+          Losowy       & $-314$ \\
+          SAC (seed 42) & $\mathbf{4\,747}$ \\
+          \bottomrule
+        \end{tabular}
+        \vspace{0.2em}
+      \end{block}
+      \vspace{0.5em}
+      \begin{block}{Prędkość i przemieszczenie}
+        \centering\vspace{0.3em}
+        \begin{tabular}{@{}lrr@{}}
+          \toprule
+          Agent & Prędkość & $\Delta x$ \\
+          \midrule
+          Losowy       & $-0{,}11$ m/s & $-5{,}7$ m \\
+          SAC          & $\mathbf{5{,}19}$ m/s & $\mathbf{262}$ m \\
+          \bottomrule
+        \end{tabular}
+        \vspace{0.2em}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Obserwacje}
+        \begin{itemize}
+          \item Agent losowy cofa się ($\Delta x < 0$).
+          \item SAC przebywa \textbf{262 m} w 1000 krokach.
+          \item Poprawa zwrotu: ${\approx}15\times$ ponad losowy.
+          \item Wyniki stabilne — odch.\ std.\ zwrotu: $\pm 143$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{%
+Agent losowy próbkuje każdą z 6 składowych akcji niezależnie i jednostajnie z $[-1,1]$. W efekcie stawy ``szarpią'' w losowych kierunkach — gepard nie tylko nie biegnie, ale aktywnie cofa się. Stąd ujemna prędkość i ujemny zwrot.
+
+SAC po 100\,000 krokach treningu potrafi utrzymać prędkość ~5,2 m/s przez cały epizod 1000 kroków. Pokonuje 262 metry.
+
+Odchylenie standardowe $\pm 143$ przy średniej 4747 to ok.\ 3\% — wyniki są bardzo stabilne między kolejnymi epizodami ewaluacji.
+
+Uwaga: ewaluacja jest deterministyczna (brak szumu eksploracji, \texttt{deterministic=True}).
+}
+
+% ----------------------------------------------------------------
+\begin{frame}{Krzywa uczenia (3 ziarna)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.60\textwidth}
+      \includegraphics[width=\textwidth]{../artifacts/plots/sac-learning.png}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \begin{block}{Co widać?}
+        \begin{itemize}
+          \item Oś X: numer epizodu.
+          \item Oś Y: zwrot z epizodu.
+          \item Pierwsze $\sim$10 ep.: faza losowa (bufor).
+          \item Potem krzywa rośnie.
+          \item Pasmo = odch.\ std.\ między seedami 47, 69, 123.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{%
+Oś X: numer epizodu (jeden epizod = 1000 kroków środowiskowych).
+Oś Y: zwrot z epizodu (suma nagród).
+
+Przez pierwsze ~10 epizodów agent działa losowo (faza zapełniania bufora, brak aktualizacji sieci). Potem krzywa zaczyna rosnąć.
+
+Pasmo (odch.\ std.) mówi nam, jak bardzo wyniki różnią się między ziarnami — wąskie pasmo oznacza stabilny algorytm.
+
+Wykres generujemy komendą: \texttt{python scripts/make\_plots.py -{}-run-dir artifacts/runs/sac-multi -{}-output artifacts/plots/sac-learning.png}
+}
+
+% ----------------------------------------------------------------
+\begin{frame}{Metodologia ewaluacji}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Tryb ewaluacji}
+        \begin{itemize}
+          \item \texttt{deterministic=True} — brak szumu.
+          \item Pełne epizody (1000 kroków).
+          \item Osobny seed ewaluacji (42).
+          \item Osobne pliki wyników per model.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Mierzone metryki}
+        \begin{itemize}
+          \item Zwrot i składowe nagrody.
+          \item Prędkość i przemieszczenie $x$.
+          \item Średni kwadrat akcji $\frac{1}{T}\sum_t\lVert a_t\rVert_2^2$.
+          \item Długość epizodu, truncated/terminated.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+\note{Kluczowe: ewaluacja jest całkowicie oddzielona od treningu. Załadowany model działa deterministycznie — zamiast próbkować z rozkładu Gaussa, bierze wartość oczekiwaną (środek rozkładu). To eliminuje losowość i daje powtarzalne wyniki. Seed ewaluacji (42) jest inny niż seedy treningowe (47, 69, 123), żeby nie testować na danych z treningu.}
+
+% ----------------------------------------------------------------
+\begin{frame}{Plan dalszych prac}
+  \begin{enumerate}
+    \setlength{\itemsep}{0.55em}
+    \item \textbf{Eksperymenty kontrolowane} — sweep po \texttt{ctrl\_cost\_weight}: wartości $0{,}0$,\ $0{,}1$,\ $0{,}5$; czy mniejsza kara za akcje zwiększa prędkość kosztem energii?
+    \item \textbf{Więcej seedów i dłuższy trening} — dotrenowanie do wypłaszczenia krzywej; ocena wariancji.
+    \item \textbf{Hipoteza uzupełniająca} — sformułowanie na podstawie wyników eksperymentów.
+    \item \textbf{Raport końcowy} — wykresy, analiza, odpowiedź na pytanie badawcze.
+  \end{enumerate}
+\end{frame}
+\note{%
+Pytanie badawcze (temat zielony): jak zmiana wagi kary za sterowanie wpływa na zachowanie agenta?
+
+Hipoteza wstępna: mniejszy \texttt{ctrl\_cost\_weight} sprawi, że agent będzie szybszy, ale będzie używał bardziej agresywnych akcji (większy $\lVert a_t\rVert_2^2$). Przy zerowej karze może pojawić się reward hacking.
+
+Wszystkie eksperymenty trzymamy pod kontrolą: te same hiperparametry SAC, te same ziarna, ta sama liczba kroków. Zmieniamy tylko jedną zmienną na raz.
+
+Raport końcowy po polsku + prezentacja; termin: 21 stycznia 2027.
+}
+
+\end{document}
