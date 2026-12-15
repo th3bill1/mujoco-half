@@ -220,7 +220,7 @@ Uwaga: ewaluacja jest deterministyczna (brak szumu eksploracji, \texttt{determin
 \begin{frame}{Krzywa uczenia (3 ziarna)}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.60\textwidth}
-      \includegraphics[width=\textwidth]{../artifacts/plots/sac-learning.png}
+      \includegraphics[width=\textwidth]{sac-learning.png}
     \end{column}
     \begin{column}{0.36\textwidth}
       \begin{block}{Co widać?}
@@ -278,6 +278,7 @@ Wykres generujemy komendą: \texttt{python scripts/make\_plots.py -{}-run-dir ar
   \begin{enumerate}
     \setlength{\itemsep}{0.55em}
     \item \textbf{Eksperymenty kontrolowane} — sweep po \texttt{ctrl\_cost\_weight}: wartości $0{,}0$,\ $0{,}1$,\ $0{,}5$; czy mniejsza kara za akcje zwiększa prędkość kosztem energii?
+    \item \textbf{Wpływ tarcia} — modyfikacja parametrów tarcia w pliku XML modelu MuJoCo; czy zmiana właściwości podłoża zmienia strategię ruchu agenta?
     \item \textbf{Więcej seedów i dłuższy trening} — dotrenowanie do wypłaszczenia krzywej; ocena wariancji.
     \item \textbf{Hipoteza uzupełniająca} — sformułowanie na podstawie wyników eksperymentów.
     \item \textbf{Raport końcowy} — wykresy, analiza, odpowiedź na pytanie badawcze.
