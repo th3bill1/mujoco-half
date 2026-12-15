@@ -134,8 +134,10 @@ def train_sac(
             next_observation, reward, terminated, truncated, info = env.step(action)
             forward, cost = reward_components(info, reward)
             done = bool(terminated or truncated)
+            # Bootstrap through time-limit truncation: only true termination ends
+            # the return. HalfCheetah never terminates, so this is always False.
             agent.add_transition(
-                observation, action, float(reward), next_observation, done
+                observation, action, float(reward), next_observation, bool(terminated)
             )
             rewards.append(float(reward))
             forwards.append(forward)
@@ -151,6 +153,7 @@ def train_sac(
             if agent.num_timesteps % training.checkpoint_freq == 0:
                 checkpoint = run_dir / "checkpoints" / f"model_{agent.num_timesteps}"
                 agent.save(str(checkpoint.with_suffix(".zip")))
+                _write_rows(run_dir / "training_metrics.csv", metrics_rows)
 
             if done:
                 episode += 1

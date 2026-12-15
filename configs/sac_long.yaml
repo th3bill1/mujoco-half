@@ -1,0 +1,16 @@
+# Long SAC baseline: train until the learning curve plateaus (consultation feedback, CP2).
+total_timesteps: 1000000
+learning_starts: 10000
+buffer_size: 1000000
+batch_size: 256
+train_freq: 1
+gradient_steps: 1
+learning_rate: 0.0003
+gamma: 0.99
+tau: 0.005
+ent_coef: auto
+checkpoint_freq: 50000
+seeds:
+  - 47
+  - 69
+  - 123

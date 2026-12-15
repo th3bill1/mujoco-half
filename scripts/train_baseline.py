@@ -13,10 +13,12 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=Path("configs/sac_baseline.yaml"))
     parser.add_argument("--run-dir", type=Path, default=Path("artifacts/runs/sac-baseline"))
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--seeds", type=int, nargs="+",
+                        help="Override the seed list from the config (e.g. one seed per process).")
     args = parser.parse_args()
     environment = EnvironmentConfig.from_yaml(args.env_config)
     training = SACConfig.from_yaml(args.config)
-    for seed in training.seeds:
+    for seed in (args.seeds or training.seeds):
         seed_training = SACConfig(
             total_timesteps=training.total_timesteps,
             learning_starts=training.learning_starts,
