@@ -185,6 +185,13 @@ Outputs: `artifacts/results/transfer-sac-long/{episodes,per_model,summary}.csv`,
 `summary.md` (report tables), `metadata.json`, and plots in
 `artifacts/plots/transfer-sac-long/`.
 
+Record labelled videos of the most informative transfer conditions (single clips
+and side-by-side comparisons; representative episodes chosen from `episodes.csv`):
+
+```powershell
+python scripts/record_transfer_videos.py
+```
+
 Long baseline (1M steps, one process per seed) and its analysis:
 
 ```powershell

@@ -2,3 +2,17 @@ Pytanie badawcze dla Was jest rozwinięciem tego, o czym rozmawialiśmy już wcz
 Jak zależności między funkcją nagrody a właściwościami fizycznymi środowiska i ciała agenta wpływają na kompromis między prędkością a kosztem sterowania oraz na charakter wyuczonych strategii lokomocji? W jakim stopniu można na podstawie cech tych strategii przewidzieć ich efektywność i stabilność w nowych warunkach fizycznych?
  
 Chciałabym, żebyście zbadali nie tylko wpływ poszczególnych parametrów, ale również zależności między nimi. Na podstawie analizy zachowania wyuczonych agentów spróbujcie sformułować własne hipotezy dotyczące mechanizmów odpowiedzialnych za skuteczność poszczególnych strategii ruchu, a następnie zweryfikować je eksperymentalnie. Ważne będzie, abyście przed przeprowadzeniem eksperymentów określili, jakich wyników się spodziewacie i dlaczego.
+
+
+
+To jest jej wiadomosc na teams: 
+
+Przypominam, że jutro i w piątek odbędzie się drugi punkt kontrolny.
+ 
+Chciałabym zobaczyć Wasze postępy od ostatniej prezentacji oraz omówić dalszy kierunek pracy. Przygotujcie się, proszę, do dyskusji na temat otrzymanych pytań badawczych – zastanówcie się, co już udało się ustalić, jakie macie obserwacje, hipotezy i pomysły na kolejne eksperymenty. Ponieważ kolejne spotkanie odbędzie się dopiero w styczniu, chciałabym, żebyśmy wspólnie ustalili konkretny kierunek pracy na najbliższe tygodnie.
+ 
+Przypominam, że nie ma potrzeby przygotowywania prezentacji ze slajdami :) Zdecydowanie bardziej przydatne będą krótkie demonstracje działania agentów, wykresy czy inne materiały, które pomogą nam w dyskusji.
+ 
+Proszę również zespoły, które jeszcze tego nie zrobiły, o zamieszczenie swoich dotychczasowych prezentacji w plikach kanału.
+ 
+Do zobaczenia!
