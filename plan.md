@@ -98,17 +98,23 @@ Decomposition into sub-questions:
 
 ### 3.1 Infrastructure for the research question
 
-- [ ] Extend `EnvironmentConfig` with physical parameters (friction scale, mass scale, damping scale, stiffness, gear scale), applied by modifying `env.unwrapped.model` after creation (or via a generated `xml_file`); log them in `run.json`.
-- [ ] Unit-test that each physical parameter is actually applied (read back from `MjModel`) and that defaults reproduce the stock environment exactly.
+- [x] Extend `EnvironmentConfig` with physical parameter scales (`friction_scale`, `mass_scale`, `gear_scale`, `stiffness_scale`, `damping_scale`), applied to `env.unwrapped.model` (`src/physics.py`); logged in `run.json` via `as_dict()`.
+- [x] Unit-test that each physical parameter is applied, survives reset, and defaults reproduce the stock model (`tests/test_physics_gait.py`).
 - [ ] Add experiment configs under `configs/experiments/` (one YAML per condition) and a launcher that runs a grid × seeds in parallel.
-- [ ] Extend per-step logging during evaluation: joint angles/velocities, torso pitch, foot contacts, per-joint actions, `x_velocity`.
-- [ ] Implement gait-feature extraction (`src/gait.py`):
+- [x] Step-level rollout logging: joint angles, torso pitch, leg/torso floor contacts, actions, `x_velocity` (`src/gait.py: rollout`).
+- [ ] Contacts are sampled once per action step (every 5 physics frames) → duty factors underestimated; consider sampling every physics substep.
+- [x] Implement gait-feature extraction (`src/gait.py: gait_features`):
   - stride frequency (FFT/autocorrelation of joint angles),
   - duty factor and contact pattern of front/back foot,
   - torso pitch mean/variance and flip detection (back-running / on-the-back gait),
   - per-joint action magnitude and front/back asymmetry,
   - **cost of transport** (Σ action² / distance) and speed variability within an episode.
-- [ ] Implement transfer evaluation: evaluate every trained policy on a fixed grid of **unseen** physics conditions; metrics = speed retained (% of in-distribution speed), cost of transport, speed variance, flip/fall rate.
+- [x] Implement transfer evaluation (`scripts/evaluate_transfer.py`, grid `configs/transfer_grid.yaml`): CSV per episode / per model / summary, report-ready `summary.md`, `metadata.json`, plots.
+- [x] **First transfer run (16 Dec 2026)** of the three 1M SAC models → `artifacts/results/transfer-sac-long/`, `artifacts/plots/transfer-sac-long/`. Key observations:
+  - Friction: robust over ×0.25–×2 (≥ 90% speed); breaks at ×4 (20%, cheetah flips in ~58% of steps) and degrades at ×0.1 (69%).
+  - Mass, gear, stiffness, damping: sharp optimum at the training value; ±25–50% already costs 40–80% of speed.
+  - Asymmetric failure modes: *lighter* body / *stronger* motors / *less* damping / *higher* friction → instability, flipping (high pitch std); *heavier* body / *weaker* motors / *more* damping → stable but slow, higher stride frequency and more ground contact.
+  - Seeds differ in robustness (e.g. damping ×0.5: 28% vs 88% speed retained) although nominal speeds are equal → candidate signal for RQ3.
 - [ ] Analysis script producing all tables and figures from raw CSVs (no manual numbers).
 
 ### 3.2 Pre-registered hypotheses (write expected results BEFORE running)

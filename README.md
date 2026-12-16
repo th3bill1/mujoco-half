@@ -168,6 +168,30 @@ The SAC implementation is a repository-owned PyTorch implementation in
 Gaussian tanh-squashed actor, twin critics, a replay buffer, soft target
 updates and an optional automatically tuned entropy coefficient.
 
+## Changed physics and zero-shot transfer
+
+Physical parameters are multiplicative scales of the stock model and can be set in
+any environment YAML (`friction_scale`, `mass_scale`, `gear_scale`,
+`stiffness_scale`, `damping_scale`; see `src/physics.py` for stock values).
+
+Evaluate trained policies on a one-factor-at-a-time grid of changed physics
+(no retraining); results include gait features from `src/gait.py`:
+
+```powershell
+python scripts/evaluate_transfer.py --models "artifacts/runs/sac-long/seed-*/model_final.zip" --grid configs/transfer_grid.yaml --episodes 10
+```
+
+Outputs: `artifacts/results/transfer-sac-long/{episodes,per_model,summary}.csv`,
+`summary.md` (report tables), `metadata.json`, and plots in
+`artifacts/plots/transfer-sac-long/`.
+
+Long baseline (1M steps, one process per seed) and its analysis:
+
+```powershell
+python scripts/train_baseline.py --config configs/sac_long.yaml --run-dir artifacts/runs/sac-long --seeds 47
+python scripts/analyze_long_run.py --run-dir artifacts/runs/sac-long --eval-dir artifacts/results/sac-long-eval --compare-dir artifacts/runs/sac-multi
+```
+
 ## References
 
 - [Gymnasium: HalfCheetah](https://gymnasium.farama.org/main/environments/mujoco/half_cheetah/)

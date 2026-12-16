@@ -1,0 +1,8 @@
+# Zero-shot transfer grid: one physical factor changed at a time, all others at stock values.
+# Values are multiplicative scales of the stock HalfCheetah model (1.0 = unchanged, evaluated once as "nominal").
+# Reward weights are NOT changed, so returns are comparable across conditions.
+friction_scale: [0.1, 0.25, 0.5, 0.75, 1.5, 2.0, 4.0]   # stock sliding friction 0.4
+mass_scale: [0.5, 0.75, 1.25, 1.5, 2.0]                 # stock total mass 14 kg
+gear_scale: [0.5, 0.75, 1.25, 1.5]                      # torque per unit action
+stiffness_scale: [0.0, 0.5, 2.0]                        # passive joint springs
+damping_scale: [0.0, 0.5, 2.0]                          # passive joint damping

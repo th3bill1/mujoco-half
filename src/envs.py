@@ -7,6 +7,8 @@ from typing import Any
 import gymnasium as gym
 import yaml
 
+from src.physics import PhysicsScales, apply_physics
+
 
 @dataclass(frozen=True)
 class EnvironmentConfig:
@@ -18,8 +20,15 @@ class EnvironmentConfig:
     frame_skip: int = 5
     episode_horizon: int = 1000
     seed: int = 42
+    # Physical parameter scales relative to the stock model (see src/physics.py).
+    friction_scale: float = 1.0
+    mass_scale: float = 1.0
+    gear_scale: float = 1.0
+    stiffness_scale: float = 1.0
+    damping_scale: float = 1.0
 
     def __post_init__(self) -> None:
+        self.physics()  # validates the scales
         if self.env_id != "HalfCheetah-v5":
             raise ValueError("This checkpoint supports only HalfCheetah-v5")
         if self.frame_skip <= 0 or self.episode_horizon <= 0:
@@ -37,6 +46,15 @@ class EnvironmentConfig:
         if unknown:
             raise ValueError(f"Unknown environment configuration keys: {sorted(unknown)}")
         return cls(**values)
+
+    def physics(self) -> PhysicsScales:
+        return PhysicsScales(
+            friction_scale=self.friction_scale,
+            mass_scale=self.mass_scale,
+            gear_scale=self.gear_scale,
+            stiffness_scale=self.stiffness_scale,
+            damping_scale=self.damping_scale,
+        )
 
     def as_dict(self) -> dict[str, Any]:
         return {field.name: getattr(self, field.name) for field in fields(self)}
@@ -61,6 +79,7 @@ def make_env(
     if render_mode is not None:
         kwargs["render_mode"] = render_mode
     env = gym.make(config.env_id, **kwargs)
+    apply_physics(env, config.physics())
     env = gym.wrappers.TimeLimit(env, max_episode_steps=config.episode_horizon)
     actual_seed = config.seed if seed is None else seed
     env.reset(seed=actual_seed)
