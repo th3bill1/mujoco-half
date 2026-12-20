@@ -1,0 +1,13 @@
+PPO - lepszy wybor 
+Modyfikacje PPO 
+CO bedzie najlepszym agentem 
+ewaulacja agentow - poczyatc o tym jak to robic 
+czy stabilnosc jest uwzgledniowa w agencie - do sprawdzenia 
+SAC ale jest troche trudniejszy do optymizacji 
+
+
+
+uwagi po tym spotakniu tuz przed swietami:  
+ewaulacja out of distribution 
+polepszymy generalizacje agenta - jeden na roznych parametrach 
+na konec dopasujemy do roznych predkosci i energii 
